@@ -1,0 +1,60 @@
+name: truckco-azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+  ARM_TENANT_ID:       ${{ secrets.ARM_TENANT_ID }}
+  ARM_CLIENT_ID:       ${{ secrets.ARM_CLIENT_ID }}
+  ARM_CLIENT_SECRET:   ${{ secrets.ARM_CLIENT_SECRET }}
+  TF_IN_AUTOMATION:    "true"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Terraform and Ansible
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y terraform ansible
+
+      - name: Restore SSH private key for Ansible
+        run: |
+          test -n "${{ secrets.SSH_PRIVATE_KEY }}" || { echo "SSH_PRIVATE_KEY is missing"; exit 1; }
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > /tmp/id_rsa
+          chmod 600 /tmp/id_rsa
+
+      - name: Terraform init/plan/apply
+        working-directory: truckco-azure/terraform
+        env:
+          TF_VAR_allowed_ssh_cidr: ${{ vars.ALLOWED_SSH_CIDR }}
+          TF_VAR_admin_username:   ${{ vars.ADMIN_USERNAME }}
+          TF_VAR_ssh_public_key:   ${{ secrets.SSH_PUBLIC_KEY }}
+          TF_VAR_ssh_private_key_path: /tmp/id_rsa
+          TF_VAR_location:        ${{ vars.AZURE_LOCATION || 'eastus' }}
+          TF_VAR_project_name:    ${{ vars.PROJECT_NAME || 'truckco' }}
+          TF_VAR_vm_size:         ${{ vars.VM_SIZE || 'Standard_B1s' }}
+          # Optional Key Vault integration
+          TF_VAR_key_vault_name:            ${{ vars.KEY_VAULT_NAME || '' }}
+          TF_VAR_key_vault_resource_group:  ${{ vars.KEY_VAULT_RG   || '' }}
+          TF_VAR_kv_allowed_ssh_secret_name: ${{ vars.KV_SSH_CIDR_SECRET || 'allowed-ssh-cidr' }}
+          TF_VAR_kv_ssh_public_key_secret_name: ${{ vars.KV_SSH_PUBKEY_SECRET || 'ssh-public-key' }}
+        run: |
+          terraform init
+          terraform plan -out=tfplan
+          terraform apply -auto-approve tfplan
+
+      - name: Run Ansible playbook
+        working-directory: truckco-azure/ansible
+        env:
+          ANSIBLE_HOST_KEY_CHECKING: "False"
+        run: |
+          ansible-playbook -i hosts.ini playbook.yml

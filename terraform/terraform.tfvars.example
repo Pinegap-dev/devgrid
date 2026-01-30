@@ -1,0 +1,17 @@
+location         = "eastus"
+allowed_ssh_cidr = "YOUR.IP.ADDR.0/32" # ignored if using key vault
+admin_username   = "azureuser"
+ssh_public_key   = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQD..."
+ssh_private_key_path = "~/.ssh/id_rsa"
+vm_size          = "Standard_B1s"
+tags = {
+  Owner       = "you"
+  Environment = "dev"
+  Project     = "trucking-tracker"
+}
+
+# Optional Key Vault integration (use an existing KV to store secrets)
+key_vault_name            = ""
+key_vault_resource_group  = ""
+kv_allowed_ssh_secret_name = "allowed-ssh-cidr"
+kv_ssh_public_key_secret_name = "ssh-public-key"

@@ -1,0 +1,81 @@
+- hosts: web
+  become: yes
+  vars:
+    sshd_config: /etc/ssh/sshd_config
+    index_content: "Welcome to the TruckCo Logistics Portal. (Under Construction)\n"
+  tasks:
+    - name: Update apt packages to latest
+      apt:
+        update_cache: yes
+        upgrade: dist
+      register: apt_upgrade
+
+    - name: Disable root login
+      lineinfile:
+        path: "{{ sshd_config }}"
+        regexp: "^PermitRootLogin"
+        line: "PermitRootLogin no"
+        create: no
+      notify: Restart sshd
+
+    - name: Enforce key-based auth (disable password authentication)
+      lineinfile:
+        path: "{{ sshd_config }}"
+        regexp: "^PasswordAuthentication"
+        line: "PasswordAuthentication no"
+        create: no
+      notify: Restart sshd
+
+    - name: Ensure required packages are present
+      apt:
+        name:
+          - nginx
+          - ufw
+        state: present
+        update_cache: yes
+
+    - name: Deploy index page
+      copy:
+        dest: /var/www/html/index.html
+        content: "{{ index_content }}"
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Configure UFW defaults
+      ufw:
+        state: reset
+      ignore_errors: yes
+
+    - name: Set UFW default policies
+      ufw:
+        direction: incoming
+        policy: deny
+
+    - name: Allow SSH in UFW
+      ufw:
+        rule: allow
+        name: OpenSSH
+
+    - name: Allow HTTP in UFW
+      ufw:
+        rule: allow
+        port: "80"
+        proto: tcp
+
+    - name: Enable UFW
+      ufw:
+        state: enabled
+        logging: on
+
+    - name: Ensure nginx is enabled and started
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: Restart sshd
+      service:
+        name: ssh
+        state: restarted
