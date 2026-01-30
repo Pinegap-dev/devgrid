@@ -1,4 +1,4 @@
-Below is a **formal STRIDE threat model** for this architecture, written in a **technical, audit-ready tone**, appropriate for a **Chief Architect, Security Architect, or governance review**.
+Below is a **formal STRIDE threat model** for this architecture, written in a **technical, audit-ready tone**, appropriate for  governance review**.
 It is intentionally literal, explicit about assumptions, and grounded in the actual design.
 
 ---
